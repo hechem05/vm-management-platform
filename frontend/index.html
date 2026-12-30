@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VM Management Platform</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Virtual machines</h1>
+      <p id="summary">Loading…</p>
+    </div>
+    <button id="new" class="primary" disabled>New VM</button>
+  </header>
+
+  <p id="simulation" class="notice" hidden>
+    <strong>Simulation mode.</strong> VMware is not being used and no real VM is created.
+  </p>
+  <p id="offline" class="notice error" role="alert" hidden></p>
+
+  <main>
+    <table id="table" hidden>
+      <thead>
+        <tr>
+          <th scope="col">Name</th><th scope="col">Status</th><th scope="col">Operating system</th>
+          <th scope="col">CPU</th><th scope="col">RAM</th><th scope="col">Disk</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="empty" hidden>No virtual machines yet. Select <strong>New VM</strong> to create the first one.</p>
+  </main>
+
+  <dialog id="form-dialog" aria-labelledby="form-title">
+    <form id="form" novalidate>
+      <h2 id="form-title"></h2>
+      <p id="form-note" class="note"></p>
+      <label id="name-field">Name
+        <input name="name" autocomplete="off" spellcheck="false" maxlength="40">
+        <small>3 to 40 letters, digits or hyphens. It cannot be changed later.</small>
+      </label>
+      <label id="source-field">Install from
+        <select name="source">
+          <option value="template">Ubuntu 22.04 template (ready to use)</option>
+          <option value="iso">Ubuntu 22.04 ISO (install it yourself)</option>
+        </select>
+        <small id="source-hint"></small>
+      </label>
+      <div class="columns">
+        <label>CPU cores <input name="cpu" type="number" step="1"><small id="cpu-hint"></small></label>
+        <label>RAM (MB) <input name="ram_mb" type="number" step="512"><small id="ram_mb-hint"></small></label>
+        <label>Disk (GB) <input name="disk_gb" type="number" step="1"><small id="disk_gb-hint"></small></label>
+      </div>
+      <p id="form-error" class="notice error" role="alert" hidden></p>
+      <div class="buttons">
+        <button type="button" data-close>Cancel</button>
+        <button id="form-submit" class="primary"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <form id="delete-form" novalidate>
+      <h2 id="delete-title">Delete this VM?</h2>
+      <p>This permanently erases <strong id="delete-name"></strong> and its virtual disk. It cannot be undone.</p>
+      <label>Type the VM name to confirm
+        <input name="confirm" autocomplete="off" spellcheck="false">
+      </label>
+      <p id="delete-error" class="notice error" role="alert" hidden></p>
+      <div class="buttons">
+        <button type="button" data-close>Cancel</button>
+        <button id="delete-submit" class="danger" disabled>Delete VM</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>
