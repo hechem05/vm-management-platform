@@ -1,5 +1,5 @@
-# The VMware agent is not listed here: it must run directly on Windows,
-# because containers cannot use the VMware Workstation tools.
+# The agent is not listed here: it must run directly on Windows,
+# because containers cannot use the VirtualBox or VMware tools.
 name: vm-management-platform
 
 services:

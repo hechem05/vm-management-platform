@@ -109,7 +109,7 @@ async function refresh() {
   try {
     [info, vms] = await Promise.all([api("GET", "/info"), api("GET", "/vms")]);
     showError("offline", "");
-    $("simulation").hidden = info.mode !== "simulation";
+    $("simulation").hidden = !info.simulation;
     render();
   } catch (error) {
     info = null;
@@ -153,7 +153,9 @@ function updateHints() {
   $("disk_gb-hint").textContent = editing ? "Can only grow" : `${lowestDisk} to ${limits.disk_gb.max}`;
   if (!editing) {
     $("source-hint").textContent = sources[source].problem
-      || (source === "iso" ? "Power on the VM, then finish the Ubuntu installer in the VMware window."
+      || (source === "iso" ? (sources.iso.automatic
+        ? "Power on the VM and Ubuntu installs itself. This takes about 20 to 30 minutes."
+        : "Power on the VM, then finish the Ubuntu installer in its window.")
         : "Copies the template. This can take a few minutes.");
   }
 }
@@ -171,7 +173,7 @@ function openForm(vm = null) {
   if (!vm) {
     $("form-note").textContent = `Guest operating system: ${info.guest_os}`;
   } else if (locked) {
-    $("form-note").textContent = `This VM is ${vm.status}. VMware fixes CPU, memory and disk when a VM starts, `
+    $("form-note").textContent = `This VM is ${vm.status}. ${info.hypervisor} fixes CPU, memory and disk when a VM starts, `
       + "so shut it down completely to change them.";
   } else {
     $("form-note").textContent = "After growing the disk, extend the partition inside Ubuntu to use the new space.";
@@ -208,7 +210,7 @@ function validate(values) {
 form.source.addEventListener("change", updateHints);
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!info) return showError("form-error", "The VMware agent is not connected.");
+  if (!info) return showError("form-error", "The host agent is not connected.");
   const values = Object.fromEntries(RESOURCES.map((key) => [key, form[key].value === "" ? NaN : Number(form[key].value)]));
   if (!editing) Object.assign(values, { name: form.name.value.trim(), source: form.source.value });
   const problem = validate(values);

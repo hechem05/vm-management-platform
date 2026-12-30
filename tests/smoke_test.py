@@ -37,8 +37,8 @@ def check(title, expected, result):
 
 def main():
     info = check("agent information", 200, call("GET", "/api/info"))
-    if info["mode"] != "simulation":
-        sys.exit("The agent uses real VMware. Start it with --simulate for this test.")
+    if not info["simulation"]:
+        sys.exit("The agent uses a real hypervisor. Start it with --simulate for this test.")
     if VM in [vm["name"] for vm in check("list", 200, call("GET", "/api/vms"))]:
         sys.exit(f"Delete the VM '{VM}' left by an earlier run first.")
 

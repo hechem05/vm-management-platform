@@ -1,6 +1,6 @@
 # Architecture
 
-**User:** one administrator, working on the PC where VMware Workstation is installed.
+**User:** one administrator, working on the PC where VirtualBox is installed.
 
 ```mermaid
 flowchart LR
@@ -9,8 +9,8 @@ flowchart LR
     Frontend[frontend: nginx] -->|/api| Backend[backend: FastAPI]
   end
   subgraph Windows host
-    Agent[agent: Python] --> Tools[vmrun and vmware-vdiskmanager]
-    Tools --> VMs[(Ubuntu 22.04 VMs)]
+    Agent[agent: Python] --> Tool[VBoxManage]
+    Tool --> VMs[(Ubuntu 22.04 VMs)]
   end
   Backend -->|HTTP 8765 + token| Agent
 ```
@@ -19,34 +19,41 @@ flowchart LR
 | --- | --- |
 | Frontend | Shows the page, checks the forms, forwards `/api` to the backend |
 | Backend | Public REST API, validates requests, keeps the agent token away from the browser |
-| Agent | Checks host limits and VM states, runs the VMware commands |
+| Agent | Checks host limits and VM states, runs the VirtualBox commands |
 
 ## Why an agent and not only containers?
 
-The VMware Workstation tools are Windows programs that control the hypervisor on the
-host. A Linux container cannot run them. VMware also has a REST service (`vmrest`), but
-it cannot create a VM from an ISO, resize a disk or reboot. `vmrun` and
-`vmware-vdiskmanager` cover these operations.
+`VBoxManage` is a Windows program that controls the hypervisor on the host. A Linux
+container cannot run it, and Docker itself does not manage virtual machines.
+
+## Files of the agent
+
+| File | Role |
+| --- | --- |
+| `agent.py` | HTTP service, reads `.env` |
+| `manager.py` | Rules: validation, allowed states, managed folder |
+| `virtualbox.py` | VirtualBox driver |
+| `vmware.py` | VMware Workstation driver, and the simulation used by the tests |
+| `common.py` | Error type and the function that runs a command |
 
 ## Operations
 
-| Request | VMware operation |
+| Request | `VBoxManage` commands |
 | --- | --- |
-| `GET /api/info` | None: host limits and available installation sources |
-| `GET /api/vms` | `vmrun list` and the `.vmx` files |
-| `POST /api/vms` from ISO | `vmware-vdiskmanager -c`, then a new `.vmx` file |
-| `POST /api/vms` from template | `vmrun clone … full`, then CPU and RAM in the `.vmx` file |
-| `PATCH /api/vms/{name}` | `.vmx` file, `vmware-vdiskmanager -x` to grow the disk |
-| `DELETE /api/vms/{name}` | `vmrun deleteVM` |
-| `POST /api/vms/{name}/power/start` | `vmrun start` |
-| `POST /api/vms/{name}/power/shutdown` | `vmrun stop … soft` |
-| `POST /api/vms/{name}/power/reboot` | `vmrun reset … soft` |
-| `POST /api/vms/{name}/power/suspend` | `vmrun suspend` |
-| `POST /api/vms/{name}/power/poweroff` | `vmrun stop … hard` |
+| `GET /api/info` | Host limits and available installation sources |
+| `GET /api/vms` | `showvminfo`, `showmediuminfo` |
+| `POST /api/vms` from ISO | `createvm`, `modifyvm`, `createmedium`, `storageattach`, `unattended install` |
+| `POST /api/vms` from template | `clonevm`, `modifyvm`, `modifymedium --resize` when the disk is larger |
+| `PATCH /api/vms/{name}` | `modifyvm --cpus --memory`, `modifymedium --resize` |
+| `DELETE /api/vms/{name}` | `unregistervm --delete` |
+| `POST /api/vms/{name}/power/start` | `startvm` |
+| `POST /api/vms/{name}/power/shutdown` | `controlvm shutdown`, or `acpipowerbutton` without Guest Additions |
+| `POST /api/vms/{name}/power/reboot` | `controlvm reboot` |
+| `POST /api/vms/{name}/power/suspend` | `controlvm savestate` |
+| `POST /api/vms/{name}/power/poweroff` | `controlvm poweroff` |
 
-Ubuntu 22.04 is enforced by reading the volume label inside the ISO. For a template, the
-agent checks that VMware registers it as Ubuntu; the administrator must make sure that
-the installed version is 22.04.
+Ubuntu 22.04 is enforced by reading the volume label inside the ISO, and by the
+guest system type of the template.
 
 ## Interface mock-up
 

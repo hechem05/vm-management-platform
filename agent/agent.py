@@ -1,10 +1,10 @@
-"""Host agent: a small HTTP service that runs on Windows next to VMware.
+"""Host agent: a small HTTP service that runs on Windows next to the hypervisor.
 
-A Linux container cannot run VMware's Windows tools, so the containerized backend
+A Linux container cannot run the VirtualBox or VMware tools of the host, so the containerized backend
 sends its requests here. Uses only the Python standard library.
 
-    python agent/agent.py              real VMware Workstation
-    python agent/agent.py --simulate   no VMware needed, for tests
+    python agent/agent.py              real virtual machines
+    python agent/agent.py --simulate   no hypervisor needed, for tests
 """
 
 import argparse
@@ -18,7 +18,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-from vmware import SimulatedTools, VMError, VMManager, VMwareTools, find_vmware_dir
+from common import VMError
+from manager import VMManager
+from virtualbox import VirtualBox, find_vboxmanage
+from vmware import SimulatedVMware, VMware, find_vmware_dir
 
 PROJECT = Path(__file__).resolve().parent.parent
 
@@ -46,6 +49,25 @@ def host_ram_mb():
     status = MemoryStatus(length=ctypes.sizeof(MemoryStatus))
     ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
     return status.total // 1024 ** 2
+
+
+def choose_driver(env):
+    hypervisor = (env.get("HYPERVISOR") or "virtualbox").lower()
+    folder = env.get("HYPERVISOR_DIR", "")
+    start_mode = env.get("START_MODE") or "gui"
+    if hypervisor == "virtualbox":
+        tool = find_vboxmanage(folder)
+        if tool:
+            return VirtualBox(tool, start_mode, env.get("GUEST_USER", ""),
+                              env.get("GUEST_PASSWORD", ""))
+    elif hypervisor == "vmware":
+        tool = find_vmware_dir(folder)
+        if tool:
+            return VMware(tool, start_mode)
+    else:
+        sys.exit("HYPERVISOR in .env must be 'virtualbox' or 'vmware'.")
+    sys.exit(f"{hypervisor} was not found. Install it, set HYPERVISOR_DIR in .env, or use "
+             "--simulate to try the platform without it.")
 
 
 def make_handler(manager, token):
@@ -118,7 +140,7 @@ def make_handler(manager, token):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--simulate", action="store_true",
-                        help="imitate VMware; no real VM is created")
+                        help="imitate a hypervisor; no real VM is created")
     args = parser.parse_args()
     env = load_env(PROJECT / ".env")
 
@@ -130,19 +152,15 @@ def main():
     vm_dir = env.get("VM_DIR") or str(Path.home() / "vm-platform")
     if args.simulate:
         # Kept apart so placeholder files never mix with real VMs.
-        tools, vm_dir = SimulatedTools(), vm_dir + "-simulation"
+        driver, vm_dir = SimulatedVMware(), vm_dir + "-simulation"
     else:
-        folder = find_vmware_dir(env.get("VMWARE_DIR", ""))
-        if not folder:
-            sys.exit("VMware Workstation was not found. Install it, set VMWARE_DIR in "
-                     ".env, or use --simulate to try the platform without it.")
-        tools = VMwareTools(folder, env.get("START_MODE") or "gui")
+        driver = choose_driver(env)
 
-    manager = VMManager(tools, vm_dir, env.get("ISO_PATH", ""),
-                        env.get("TEMPLATE_VMX", ""), host_ram_mb())
+    manager = VMManager(driver, vm_dir, env.get("ISO_PATH", ""),
+                        env.get("TEMPLATE_VM", ""), host_ram_mb())
     port = int(env.get("AGENT_PORT") or 8765)
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(manager, token))
-    print(f"Agent ready on http://127.0.0.1:{port}  mode={tools.mode}  VMs={vm_dir}",
+    print(f"Agent ready on http://127.0.0.1:{port}  hypervisor={driver.name}  VMs={vm_dir}",
           flush=True)
     try:
         server.serve_forever()

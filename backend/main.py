@@ -1,4 +1,4 @@
-"""Backend API. Validates requests and forwards them to the VMware host agent."""
+"""Backend API. Validates requests and forwards them to the host agent."""
 
 import os
 from typing import Annotated, Literal
@@ -71,7 +71,7 @@ def ask_agent(method, path, body=None):
             timeout=httpx.Timeout(1900, connect=5), trust_env=False)
         return JSONResponse(response.json(), response.status_code)
     except (httpx.HTTPError, ValueError):
-        return JSONResponse({"detail": "The VMware agent is not reachable. Start it on the "
+        return JSONResponse({"detail": "The host agent is not reachable. Start it on the "
                              "Windows host with: python agent/agent.py"}, 503)
 
 
